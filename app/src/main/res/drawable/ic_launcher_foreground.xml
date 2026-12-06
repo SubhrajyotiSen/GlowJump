@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- A metal plank, lit from above. -->
+    <path
+        android:fillColor="#8C97A6"
+        android:pathData="M28,70h52a5,5 0,0 1,0 10h-52a5,5 0,0 1,0 -10z" />
+    <!-- The glowing orb. -->
+    <path android:pathData="M54,48m-24,0a24,24 0,1 1,48 0a24,24 0,1 1,-48 0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="50"
+                android:centerY="44"
+                android:gradientRadius="28"
+                android:startColor="#FFFFFFFF"
+                android:centerColor="#FFFFC46B"
+                android:endColor="#00FF8A3C"
+                android:type="radial" />
+        </aapt:attr>
+    </path>
+</vector>
