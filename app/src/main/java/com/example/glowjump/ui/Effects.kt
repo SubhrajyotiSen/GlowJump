@@ -17,7 +17,7 @@ private val TrailColor = Color(0xFFFFB65C)
 private val ShockColor = Color(0xFFFFD9A0)
 
 /** How many orb radii the halo extends. */
-private const val HaloReach = 4.6f
+private const val HaloReach = 3.8f
 
 /** How far the shockwave expands, in dp. */
 private const val ShockReach = 340f
@@ -39,8 +39,8 @@ internal fun DrawScope.drawOrb(world: GameWorld) {
     withTransform({ scale(scaleX, scaleY, pivot = Offset(c.x, c.y + radius)) }) {
         drawCircle(
             brush = Brush.radialGradient(
-                0f to HaloColor.copy(alpha = 0.55f),
-                0.3f to HaloColor.copy(alpha = 0.2f),
+                0f to HaloColor.copy(alpha = 0.42f),
+                0.3f to HaloColor.copy(alpha = 0.15f),
                 1f to Color.Transparent,
                 center = c,
                 radius = radius * HaloReach,

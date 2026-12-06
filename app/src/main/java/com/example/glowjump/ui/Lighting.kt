@@ -23,23 +23,28 @@ private val ImpactLightColor = Color(0xFFFFF4DC)
 private val ExplosionLightColor = Color(0xFFFFC27A)
 
 private val OrbLightElevation = 64.dp
-private val OrbLightRadius = 600.dp
-private const val OrbLightIntensity = 1.4f
+
+/**
+ * How far the orb's light carries. This is the main difficulty knob: a plank only shows once it
+ * is inside this radius, and brightness falls off with the square of the remaining distance.
+ */
+private val OrbLightRadius = 400.dp
+private const val OrbLightIntensity = 1.2f
 
 /** How a surface reflects light, plus the flat colour that stands in for it without lighting. */
 internal class SurfaceStyle(val material: SurfaceMaterial, val fallback: Color)
 
 private fun metal(diffuse: Color, shininess: Float): SurfaceMaterial =
     SurfaceMaterial.diffuse(diffuse)
-        .specular(Color.White, shininess)
-        .fresnel(reflectivity = 0.4f, intensity = 0.5f)
+        .specular(Color(0xFFD0D0D0), shininess)
+        .fresnel(reflectivity = 0.4f, intensity = 0.35f)
 
-internal val SteelStyle = SurfaceStyle(metal(Color(0xFFAEBBCB), 30f), Color(0xFF7C8794))
-internal val MovingStyle = SurfaceStyle(metal(Color(0xFF7FD1C4), 34f), Color(0xFF5C9A90))
-internal val FragileStyle = SurfaceStyle(metal(Color(0xFF8A6F62), 12f), Color(0xFF64524A))
-internal val BoostStyle = SurfaceStyle(metal(Color(0xFFE8C36A), 48f), Color(0xFFA88C4A))
-internal val RailStyle = SurfaceStyle(metal(Color(0xFF7E8896), 30f), Color(0xFF59616C))
-internal val WallStyle = SurfaceStyle(SurfaceMaterial.diffuse(Color(0xFF3A3F4A)), Color(0xFF1B1D23))
+internal val SteelStyle = SurfaceStyle(metal(Color(0xFF97A4B5), 30f), Color(0xFF6B7581))
+internal val MovingStyle = SurfaceStyle(metal(Color(0xFF6CBDB0), 34f), Color(0xFF4F877E))
+internal val FragileStyle = SurfaceStyle(metal(Color(0xFF776055), 12f), Color(0xFF57473F))
+internal val BoostStyle = SurfaceStyle(metal(Color(0xFFD3AF5B), 48f), Color(0xFF947B40))
+internal val RailStyle = SurfaceStyle(metal(Color(0xFF6C7582), 30f), Color(0xFF4D545E))
+internal val WallStyle = SurfaceStyle(SurfaceMaterial.diffuse(Color(0xFF2A2E36)), Color(0xFF14161A))
 
 internal val PlankKind.style: SurfaceStyle
     get() = when (this) {
@@ -111,7 +116,7 @@ internal class LightRig(
                 ),
                 elevation = 20.dp,
                 falloffRadius = 130.dp,
-                intensity = 2.4f * flash,
+                intensity = 1.8f * flash,
             )
         }
         if (world.flashLight > 0f) lights += explosionLight()
