@@ -5,6 +5,7 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -17,6 +18,7 @@ import com.example.glowjump.ui.GameScreen
 class MainActivity : ComponentActivity() {
 
     private val sound = SoundEngine()
+    private var world: GameWorld? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -26,10 +28,14 @@ class MainActivity : ComponentActivity() {
         setContent {
             val context = LocalContext.current
             val density = LocalDensity.current
-            val world = remember {
+            val game = remember {
                 GameWorld(density = density, sound = sound, store = ScoreStore(context))
             }
-            GameScreen(world = world, tilt = rememberTiltInput())
+            DisposableEffect(game) {
+                world = game
+                onDispose { world = null }
+            }
+            GameScreen(world = game, tilt = rememberTiltInput())
         }
     }
 
@@ -39,6 +45,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
+        // Leaving the app freezes a run in progress, so it is waiting when the player returns.
+        world?.pause()
         sound.stop()
         super.onPause()
     }

@@ -168,6 +168,10 @@ class GameWorld(
         private set
     var newBest by mutableStateOf(false)
         private set
+
+    /** True while the player has frozen a run. */
+    var paused by mutableStateOf(false)
+        private set
     private var phaseTime = 0f
 
     // World. `cameraY` is the world y of the top edge of the screen.
@@ -241,6 +245,7 @@ class GameWorld(
 
     /** Starts the run, or restarts it after a game over. */
     fun onTap() {
+        if (paused) return
         when (phase) {
             Phase.Ready -> startRun()
             Phase.GameOver -> if (phaseTime >= RetryDelay) {
@@ -251,9 +256,27 @@ class GameWorld(
         }
     }
 
+    /**
+     * Freezes a run in progress, or lets it carry on from where it stopped. Pausing is only
+     * possible while a run is in progress.
+     */
+    fun pause() = updatePaused(true)
+
+    fun resume() = updatePaused(false)
+
+    fun togglePause() = updatePaused(!paused)
+
+    private fun updatePaused(value: Boolean) {
+        if (value && phase != Phase.Running) return
+        if (paused == value) return
+        paused = value
+        // Forget any finger that was steering when the pause began.
+        touch = 0f
+    }
+
     /** Advances the game by [dt] seconds. Call once per frame. */
     fun update(dt: Float) {
-        if (!initialized) return
+        if (!initialized || paused) return
         frame++
         phaseTime += dt
         when (phase) {

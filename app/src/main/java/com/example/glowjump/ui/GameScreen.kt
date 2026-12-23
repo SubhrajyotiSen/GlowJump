@@ -1,12 +1,14 @@
 package com.example.glowjump.ui
 
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -23,6 +25,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,11 +39,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.blur.BlurRadiusSpec
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.draw.backdropBlur
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.lighting.Light
@@ -49,10 +57,14 @@ import androidx.compose.ui.lighting.SurfaceGeometrySpec
 import androidx.compose.ui.lighting.illuminate
 import androidx.compose.ui.lighting.lightAnchor
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.glowjump.game.GameWorld
@@ -76,6 +88,18 @@ private val PanelHeight = 132.dp
 private val PanelWidth = 196.dp
 private val PanelSeam = 1.5.dp
 private val SeamColor = Color.Black.copy(alpha = 0.5f)
+
+/** How far the frozen game is blurred behind the pause overlay. */
+private val PauseBlurRadius = 26.dp
+
+/** Frosted grain over the blurred game, from 0 to 1. */
+private const val PauseGrain = 0.25f
+
+/**
+ * How much the pause overlay darkens the game. It also marks the paused state on Android
+ * versions that cannot blur.
+ */
+private const val PauseScrim = 0.35f
 
 /**
  * The game screen.
@@ -111,10 +135,11 @@ fun GameScreen(world: GameWorld, tilt: State<Float>) {
             .background(Color.Black)
             .onSizeChanged { world.resize(it.width.toFloat(), it.height.toFloat()) }
             // A tap starts or restarts a run. Holding a finger down steers as well, for devices
-            // without a tilt sensor.
+            // without a tilt sensor. The buttons consume their own presses, so they neither
+            // start a run nor steer.
             .pointerInput(world) {
                 awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val down = awaitFirstDown()
                     world.onTap()
                     world.touch = steer(down.position.x, size.width)
                     while (true) {
@@ -151,6 +176,18 @@ fun GameScreen(world: GameWorld, tilt: State<Float>) {
         }
         if (world.orbVisible) OrbView(world, rig)
         Hud(world)
+        PauseOverlay(world)
+        if (world.phase == Phase.Running) {
+            RoundButton(
+                glyph = if (world.paused) Glyph.Play else Glyph.Pause,
+                description = if (world.paused) "Resume" else "Pause",
+                onClick = { world.togglePause() },
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(12.dp),
+            )
+        }
     }
 }
 
@@ -371,6 +408,106 @@ private fun OrbView(world: GameWorld, rig: LightRig) {
             .lightAnchor(rig.anchor)
             .drawBehind { drawOrb(world) },
     )
+}
+
+/**
+ * Covers the frozen game while it is paused.
+ *
+ * `Modifier.backdropBlur` blurs everything drawn before this overlay, and the overlay's own
+ * content is drawn sharp on top. The blur eases in and out, so the overlay stays for a moment
+ * after the game resumes. Where the platform cannot blur, the scrim alone marks the pause.
+ */
+@Composable
+private fun PauseOverlay(world: GameWorld) {
+    val radius by animateDpAsState(
+        targetValue = if (world.paused) PauseBlurRadius else 0.dp,
+        animationSpec = tween(durationMillis = 240),
+    )
+    if (radius <= 0.dp) return
+    val fade = (radius / PauseBlurRadius).coerceIn(0f, 1f)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .backdropBlur {
+                blurRadiusSpec = BlurRadiusSpec.uniform(radius)
+                grainIntensity = PauseGrain
+            }
+            .background(Color.Black.copy(alpha = PauseScrim * fade))
+            // Swallow presses, so a finger that goes down on the overlay neither steers nor
+            // counts as a tap when the game resumes.
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) awaitPointerEvent().changes.forEach { it.consume() }
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (world.paused) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                BasicText(text = "PAUSED", style = TitleStyle, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(32.dp))
+                RoundButton(
+                    glyph = Glyph.Play,
+                    description = "Resume",
+                    onClick = { world.resume() },
+                    diameter = 76.dp,
+                )
+            }
+        }
+    }
+}
+
+private enum class Glyph { Pause, Play }
+
+/** A round, translucent button showing [glyph]. */
+@Composable
+private fun RoundButton(
+    glyph: Glyph,
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    diameter: Dp = 48.dp,
+) {
+    Box(
+        modifier = modifier
+            .size(diameter)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.10f))
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.size(diameter * 0.42f)) {
+            val color = Color.White.copy(alpha = 0.9f)
+            if (glyph == Glyph.Play) {
+                drawPath(
+                    path = Path().apply {
+                        moveTo(size.width * 0.2f, 0f)
+                        lineTo(size.width, size.height * 0.5f)
+                        lineTo(size.width * 0.2f, size.height)
+                        close()
+                    },
+                    color = color,
+                )
+            } else {
+                val bar = size.width * 0.3f
+                val gap = size.width * 0.2f
+                val left = (size.width - 2f * bar - gap) / 2f
+                drawRoundRect(
+                    color = color,
+                    topLeft = Offset(left, 0f),
+                    size = Size(bar, size.height),
+                    cornerRadius = CornerRadius(bar * 0.25f),
+                )
+                drawRoundRect(
+                    color = color,
+                    topLeft = Offset(left + bar + gap, 0f),
+                    size = Size(bar, size.height),
+                    cornerRadius = CornerRadius(bar * 0.25f),
+                )
+            }
+        }
+    }
 }
 
 @Composable

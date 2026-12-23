@@ -18,6 +18,8 @@ thing that reveals them. Tilt the phone to steer. Fall to the bottom and the orb
 - **Tilt** the phone left or right to steer. Holding a finger on the left or right side of the
   screen steers too, for devices without a tilt sensor.
 - **Tap** to start, and to play again after a game over.
+- **Pause** with the button in the top-right corner. The game also pauses by itself when you
+  leave the app mid-run.
 - The camera follows the orb upward and never comes back down. Reaching the bottom of the screen
   ends the run.
 - The score is the height climbed, in metres. The best score is kept between launches.
@@ -48,6 +50,14 @@ Every surface is a black silhouette that is only visible where the orb's light r
 
 `Modifier.illuminate` needs Android 13 (API 33) or later. On older versions the game draws the same
 surfaces with a radial gradient instead, so it stays playable; the app's `minSdk` is 26.
+
+## Pausing
+
+Pausing freezes the simulation where it stands. A full-screen overlay then blurs the frozen game
+with [`Modifier.backdropBlur`](https://developer.android.com/reference/kotlin/androidx/compose/ui/draw/backdropBlur.modifier),
+which blurs whatever was drawn behind it and leaves the overlay's own content sharp: the word
+PAUSED and a button to resume. The blur eases in and out. It needs Android 12 (API 31) or later;
+on older versions the overlay only dims the game.
 
 ## How the game works
 
@@ -90,8 +100,9 @@ Requirements:
 - Android Gradle plugin 9.4.1 and Gradle 9.8 (the wrapper pins Gradle)
 
 `Modifier.illuminate` is in `androidx.compose.ui.lighting`, which ships from Compose UI
-1.14.0-alpha01. This project uses 1.14.0-alpha02, so it depends on the Compose artifacts directly
-rather than on a Bill of Materials.
+1.14.0-alpha01, and `Modifier.backdropBlur` from 1.14.0-alpha03. This project uses
+1.14.0-alpha03, so it depends on the Compose artifacts directly rather than on a Bill of
+Materials.
 
 ```bash
 ./gradlew :app:assembleDebug
